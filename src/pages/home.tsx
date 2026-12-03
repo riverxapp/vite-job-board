@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowRight, Bookmark, BriefcaseBusiness, Check, ChevronDown, MapPin, Menu, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowRight, Bookmark, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, ChevronRight, MapPin, Menu, Palette, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { careersApi, type CareerJob } from "../lib/careers";
 import { env } from "../lib/env";
@@ -23,6 +23,18 @@ export function HomePage() {
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [adminLoggedIn, setAdminLoggedIn] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    const savedTheme = localStorage.getItem("careers-theme");
+    return ["indigo", "forest", "clay", "ocean"].includes(savedTheme || "") ? savedTheme! : "indigo";
+  });
+  const [themePanelOpen, setThemePanelOpen] = useState(() => localStorage.getItem("careers-theme-panel") !== "closed");
+
+  useEffect(() => {
+    const allowedThemes = ["indigo", "forest", "clay", "ocean"];
+    const selectedTheme = allowedThemes.includes(theme) ? theme : "indigo";
+    document.documentElement.dataset.theme = selectedTheme;
+    localStorage.setItem("careers-theme", selectedTheme);
+  }, [theme]);
 
   useEffect(() => { careersApi.publicJobs().then(({ jobs: items }) => { setJobs(items); setLoadError(""); }).catch((cause) => setLoadError(cause instanceof Error ? cause.message : "Open roles could not be loaded.")); }, []);
   useEffect(() => { careersApi.session().then(({ user }) => setAdminLoggedIn(Boolean(user))).catch(() => setAdminLoggedIn(false)); }, []);
@@ -90,6 +102,23 @@ export function HomePage() {
         <section className="employer-band" id="about"><div className="employer-icon"><BriefcaseBusiness size={20} /></div><div><span className="filter-label">A LITTLE ABOUT US</span><h2>Good people.<br />Thoughtful work<span className="heading-period">.</span></h2><p>Join a team that values curiosity, care and making useful things together.</p></div><a className="button button-light" href="#jobs">Explore open roles <ArrowRight size={15} /></a><span className="employer-index">OUR TEAM</span></section>
       </main>
       <footer className="footer" id="resources"><a href="#top" className="wordmark"><span className="wordmark-icon"><BriefcaseBusiness size={15} /></span> {env.companyName.toLowerCase()}<span className="wordmark-period">.</span></a><span>Good work starts somewhere.</span><div><a href="#about">About</a><a href="#privacy">Privacy</a><a href="#contact">Get in touch</a>{adminLoggedIn ? <Link to="/company/dashboard" className="admin-footer-link"><span className="admin-session-dot" /> Admin dashboard</Link> : <Link to="/company/login">Team sign in</Link>}</div><span className="copyright">© 2026 {env.companyName.toUpperCase()}</span></footer>
+      <aside className={`theme-dock ${themePanelOpen ? "theme-dock-open" : "theme-dock-closed"}`} aria-label="Theme preview">
+        <button className="theme-dock-toggle" aria-expanded={themePanelOpen} aria-controls="theme-dock-panel" aria-label={themePanelOpen ? "Collapse theme preview" : "Expand theme preview"} onClick={() => { const next = !themePanelOpen; setThemePanelOpen(next); localStorage.setItem("careers-theme-panel", next ? "open" : "closed"); }}>
+          {themePanelOpen ? <ChevronLeft size={15} /> : <Palette size={17} />}
+        </button>
+        {themePanelOpen && <div className="theme-dock-panel" id="theme-dock-panel">
+          <div className="theme-dock-heading"><Palette size={15} /><div><strong>Theme preview</strong><span>Choose a visual style</span></div></div>
+          <div className="theme-options" role="group" aria-label="Theme options">
+            {[
+              { id: "indigo", name: "Indigo", style: "Classic" },
+              { id: "forest", name: "Forest", style: "Soft" },
+              { id: "clay", name: "Clay", style: "Editorial" },
+              { id: "ocean", name: "Ocean", style: "Modern" },
+            ].map((option) => <button key={option.id} className={`theme-option ${theme === option.id ? "theme-option-active" : ""}`} aria-pressed={theme === option.id} onClick={() => setTheme(option.id)}><span className={`theme-swatch theme-swatch-${option.id}`} /><span className="theme-option-copy"><strong>{option.name}</strong><small>{option.style}</small></span>{theme === option.id && <Check size={15} />}</button>)}
+          </div>
+          <p className="theme-dock-note">Preview colors, fonts, and buttons together.</p>
+        </div>}
+      </aside>
     </div>
   );
 }

@@ -142,6 +142,12 @@ listings and detail pages use the same records that the owner manages. Avoid
 niche industry imagery, geography-specific assumptions or copy that limits the
 board to one profession.
 
+The public careers page includes a theme preview for template customers. Theme
+presets may change the accent palette, typography and button treatment together;
+they should preserve the shared layout, readable contrast, and consistent job
+information hierarchy. Keep each preset cohesive rather than exposing unrelated
+one-off controls.
+
 The company that owns this site is the only job publisher. Public pages must not
 offer job-posting or employer-submission actions. Job creation, publishing and
 candidate records stay behind the owner's authenticated dashboard and server
