@@ -1,9 +1,11 @@
 import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import { HomePage } from "../pages/home";
+import { JobDetailPage } from "../pages/JobDetailPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 
 const routes: RouteObject[] = [
   { path: "/", element: <HomePage /> },
+  { path: "/jobs/:slug", element: <JobDetailPage /> },
   { path: "*", element: <NotFoundPage /> },
 ];
 
