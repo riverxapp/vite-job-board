@@ -1,8 +1,6 @@
-import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createClient, type Client } from "@libsql/client";
 
-const scrypt = promisify(scryptCallback);
 const COOKIE = "commonplace_owner";
 const SESSION_SECONDS = 60 * 60 * 8;
 let client: Client | null = null;
@@ -32,34 +30,31 @@ function cookieOptions(maxAge: number, secure: boolean) {
   return `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secureFlag}`;
 }
 
-function sign(value: string) {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret || secret.length < 32) throw new Error("SESSION_SECRET must contain at least 32 characters.");
-  return createHmac("sha256", secret).update(value).digest("base64url");
-}
-
-function createSession(email: string, secure: boolean) {
-  const expires = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
-  const payload = Buffer.from(JSON.stringify({ email, expires, nonce: randomBytes(12).toString("hex") })).toString("base64url");
-  const value = `${payload}.${sign(payload)}`;
-  return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_SECONDS}${secure ? "; Secure" : ""}`;
-}
-
-function sessionEmail(request: Request) {
-  if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32 || !process.env.OWNER_EMAIL) return null;
+function sessionToken(request: Request) {
   const cookie = request.headers.get("cookie")?.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${COOKIE}=`));
   const value = cookie?.slice(COOKIE.length + 1);
-  if (!value) return null;
-  const [payload, signature] = value.split(".");
-  if (!payload || !signature) return null;
-  const expected = sign(payload);
-  const a = Buffer.from(signature);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { email?: string; expires?: number };
-    return data.email === process.env.OWNER_EMAIL.trim().toLowerCase() && (data.expires ?? 0) > Math.floor(Date.now() / 1000) ? data.email : null;
-  } catch { return null; }
+  return value || null;
+}
+
+function hashSession(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+async function sessionEmail(request: Request) {
+  const token = sessionToken(request);
+  if (!token || !process.env.OWNER_EMAIL) return null;
+  const result = await database().execute({ sql: "SELECT email FROM careers_sessions WHERE token_hash = ? AND expires_at > CURRENT_TIMESTAMP LIMIT 1", args: [hashSession(token)] });
+  const email = result.rows[0]?.email;
+  return typeof email === "string" && email === process.env.OWNER_EMAIL.trim().toLowerCase() ? email : null;
+}
+
+async function createSession(email: string, secure: boolean) {
+  const token = randomBytes(32).toString("base64url");
+  await database().execute({
+    sql: "INSERT INTO careers_sessions (token_hash, email, expires_at) VALUES (?, ?, datetime('now', '+8 hours'))",
+    args: [hashSession(token), email],
+  });
+  return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_SECONDS}${secure ? "; Secure" : ""}`;
 }
 
 function sameOrigin(request: Request) {
@@ -99,35 +94,38 @@ function validateJob(input: JobInput) {
 async function handleCareersApiRequest(request: Request): Promise<Response> {
   const path = normalizedPath(new URL(request.url).pathname);
   const method = request.method.toUpperCase();
-  const owner = sessionEmail(request);
+  const owner = await sessionEmail(request);
 
   if (method !== "GET" && !sameOrigin(request)) return json({ error: "Cross-origin request denied." }, 403);
 
   if (path === "/__company-admin/session" && method === "GET") return json({ user: owner ? { email: owner } : null });
-  if (path === "/__company-admin/session" && method === "DELETE") return json({ user: null }, 200, { "set-cookie": cookieOptions(0, new URL(request.url).protocol === "https:") });
+  if (path === "/__company-admin/session" && method === "DELETE") {
+    const token = sessionToken(request);
+    if (token) await database().execute({ sql: "DELETE FROM careers_sessions WHERE token_hash = ?", args: [hashSession(token)] });
+    return json({ user: null }, 200, { "set-cookie": cookieOptions(0, new URL(request.url).protocol === "https:") });
+  }
   if (path === "/__company-admin/session" && method === "POST") {
     const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
-    const storedHash = process.env.OWNER_PASSWORD_HASH;
-    if (!email || !storedHash || !process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) return json({ error: "Owner authentication is not configured. Set OWNER_EMAIL, OWNER_PASSWORD_HASH, and SESSION_SECRET on the server." }, 503);
+    const ownerPassword = process.env.PASSWORD;
+    if (!email || !ownerPassword) return json({ error: "Owner authentication is not configured. Set OWNER_EMAIL and PASSWORD on the server." }, 503);
     const key = loginKey(request);
     const now = Date.now();
     const attempts = loginAttempts.get(key);
     if (attempts && attempts.resetAt > now && attempts.count >= 10) return json({ error: "Too many sign-in attempts. Try again in 15 minutes." }, 429, { "retry-after": String(Math.ceil((attempts.resetAt - now) / 1000)) });
     if (loginAttempts.size > 1000) for (const [attemptKey, entry] of loginAttempts) if (entry.resetAt <= now) loginAttempts.delete(attemptKey);
     const input = await body<{ email?: string; password?: string }>(request);
-    const [scheme, salt, encoded] = storedHash.split("$");
-    if (scheme !== "scrypt" || !salt || !encoded) return json({ error: "Owner password hash is invalid. Generate it with the provided password-hash script." }, 503);
     const candidate = typeof input.password === "string" ? input.password : "";
-    const derived = await scrypt(candidate, salt, 64) as Buffer;
-    const expected = Buffer.from(encoded, "hex");
-    const valid = expected.length === derived.length && timingSafeEqual(expected, derived);
+    const supplied = Buffer.from(candidate);
+    const expected = Buffer.from(ownerPassword);
+    const valid = expected.length === supplied.length && timingSafeEqual(expected, supplied);
     if (input.email?.trim().toLowerCase() !== email || !valid) {
       const previous = loginAttempts.get(key);
       loginAttempts.set(key, { count: previous && previous.resetAt > now ? previous.count + 1 : 1, resetAt: previous && previous.resetAt > now ? previous.resetAt : now + LOGIN_WINDOW_MS });
       return json({ error: "Email or password is incorrect." }, 401);
     }
     loginAttempts.delete(key);
-    return json({ user: { email } }, 200, { "set-cookie": createSession(email, new URL(request.url).protocol === "https:") });
+    const sessionCookie = await createSession(email, new URL(request.url).protocol === "https:");
+    return json({ user: { email } }, 200, { "set-cookie": sessionCookie });
   }
 
   if (path === "/__company-admin/jobs" && method === "GET") {
@@ -216,7 +214,7 @@ export async function handleCareersApi(request: Request): Promise<Response> {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Request failed.";
     if (message.includes("Request is too large") || error instanceof SyntaxError) return json({ error: "The request could not be read." }, 400);
-    if (message.includes("not configured") || message.includes("SESSION_SECRET")) return json({ error: message }, 503);
+    if (message.includes("not configured")) return json({ error: message }, 503);
     console.error("Careers API request failed:", error);
     return json({ error: "Careers data is unavailable. Check the database setup and run the careers migration." }, 503);
   }

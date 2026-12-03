@@ -15,22 +15,25 @@ pnpm dev
 The Vite server runs on port `5173`. The Dockerfile and its runtime setup remain
 unchanged.
 
+## Demo login
+
+The public demo sign-in page displays and pre-fills these credentials:
+
+- Email: `demo@user.com`
+- Password: `123456`
+
+These are intentionally shared demo credentials. Replace them before using the
+template for a real company's owner account.
+
 ## Configure the company and owner
 
 Copy `.env.example` to `.env.local`. Add the Turso URL and auth token, then set
 the company name. These credentials are server-only and must never use a `VITE_`
 prefix.
 
-Create a password hash in the terminal:
-
-```bash
-pnpm owner:password-hash
-```
-
-The script prompts twice and prints an `OWNER_PASSWORD_HASH` value. Put that,
-the owner email, and a random session secret of at least 32 characters in
-`.env.local`. For example, generate the secret with `openssl rand -base64 48`.
-Do not commit `.env.local`.
+Set `OWNER_EMAIL` and `PASSWORD` in `.env.local`. These values are server-side
+and `.env.local` is ignored by Git. Login sessions use random, revocable tokens;
+no session secret needs to be configured.
 
 Create the careers tables after adding the Turso credentials:
 
@@ -38,20 +41,26 @@ Create the careers tables after adding the Turso credentials:
 pnpm db:migrate:careers
 ```
 
-This creates only the job and application tables and indexes; it inserts no
-sample roles or candidate records. Sign in at `/company/login`, add a job, and
-publish it to make it appear on the public careers site.
+This creates only the job, application, and session tables and indexes; it
+inserts no candidate records. To add four clearly marked draft examples, run:
+
+```bash
+pnpm db:seed:example-jobs
+```
+
+The seed is idempotent and never overwrites existing jobs. Example roles stay
+off the public careers site until you edit and publish them in `/company/login`.
 
 ## Production
 
-Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `OWNER_EMAIL`,
-`OWNER_PASSWORD_HASH`, and `SESSION_SECRET` as server-side deployment
+Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `OWNER_EMAIL`, and `PASSWORD` as server-side deployment
 environment variables. Set `VITE_COMPANY_NAME` as a public build variable. The
 root `api/` functions and `vercel.json` rewrites provide the production handlers
 for the `/__company-admin/*` requests. The same paths are handled by Vite during
 local development and preview.
 
-The private dashboard uses signed, HttpOnly, SameSite cookies. Job mutations
+The private dashboard uses opaque, HttpOnly, SameSite cookies; only session
+token hashes are stored in Turso. Job mutations
 and candidate records are handled server-side; the Turso auth token is never
 sent to the browser. Candidate applications contain personal information, so
 connect the privacy/contact links to the company's actual privacy notice and

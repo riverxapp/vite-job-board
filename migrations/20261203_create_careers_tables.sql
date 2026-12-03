@@ -28,3 +28,12 @@ CREATE TABLE IF NOT EXISTS careers_applications (
 
 CREATE INDEX IF NOT EXISTS careers_applications_job_created_idx ON careers_applications (job_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS careers_applications_status_created_idx ON careers_applications (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS careers_sessions (
+  token_hash TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS careers_sessions_expiry_idx ON careers_sessions (expires_at);

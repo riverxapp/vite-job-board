@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowRight, Bookmark, BriefcaseBusiness, Check, ChevronDown, MapPin, Menu, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
 import { careersApi, type CareerJob } from "../lib/careers";
 import { env } from "../lib/env";
 
@@ -21,8 +22,10 @@ export function HomePage() {
   const [saved, setSaved] = useState<number[]>([]);
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [adminLoggedIn, setAdminLoggedIn] = useState(false);
 
   useEffect(() => { careersApi.publicJobs().then(({ jobs: items }) => { setJobs(items); setLoadError(""); }).catch((cause) => setLoadError(cause instanceof Error ? cause.message : "Open roles could not be loaded.")); }, []);
+  useEffect(() => { careersApi.session().then(({ user }) => setAdminLoggedIn(Boolean(user))).catch(() => setAdminLoggedIn(false)); }, []);
 
   const boardJobs: BoardJob[] = jobs.map((job) => ({ ...job, company: env.companyName, mark: env.companyName.slice(0, 1).toUpperCase(), color: "violet", type: job.employmentType, category: job.department, posted: relativePosted(job.createdAt), featured: false, remote: /remote/i.test(job.location) }));
   const categories = ["All roles", ...new Set(jobs.map((job) => job.department))];
@@ -41,6 +44,7 @@ export function HomePage() {
         <button className="mobile-menu" aria-label="Toggle navigation" onClick={() => setMobileMenu(!mobileMenu)}><Menu size={20} /></button>
         <nav className={mobileMenu ? "topnav topnav-open" : "topnav"} aria-label="Main navigation">
           <a className="nav-active" href="#jobs">Open roles</a><a href="#about">About us</a><a href="#culture">Our culture</a>
+          {adminLoggedIn && <Link className="admin-session-link" to="/company/dashboard"><span className="admin-session-dot" /> Admin dashboard <ArrowRight size={13} /></Link>}
         </nav>
       </header>
 
@@ -85,7 +89,7 @@ export function HomePage() {
 
         <section className="employer-band" id="about"><div className="employer-icon"><BriefcaseBusiness size={20} /></div><div><span className="filter-label">A LITTLE ABOUT US</span><h2>Good people.<br />Thoughtful work<span className="heading-period">.</span></h2><p>Join a team that values curiosity, care and making useful things together.</p></div><a className="button button-light" href="#jobs">Explore open roles <ArrowRight size={15} /></a><span className="employer-index">OUR TEAM</span></section>
       </main>
-      <footer className="footer" id="resources"><a href="#top" className="wordmark"><span className="wordmark-icon"><BriefcaseBusiness size={15} /></span> {env.companyName.toLowerCase()}<span className="wordmark-period">.</span></a><span>Good work starts somewhere.</span><div><a href="#about">About</a><a href="#privacy">Privacy</a><a href="#contact">Get in touch</a><a href="/company/login">Team sign in</a></div><span className="copyright">© 2026 {env.companyName.toUpperCase()}</span></footer>
+      <footer className="footer" id="resources"><a href="#top" className="wordmark"><span className="wordmark-icon"><BriefcaseBusiness size={15} /></span> {env.companyName.toLowerCase()}<span className="wordmark-period">.</span></a><span>Good work starts somewhere.</span><div><a href="#about">About</a><a href="#privacy">Privacy</a><a href="#contact">Get in touch</a>{adminLoggedIn ? <Link to="/company/dashboard" className="admin-footer-link"><span className="admin-session-dot" /> Admin dashboard</Link> : <Link to="/company/login">Team sign in</Link>}</div><span className="copyright">© 2026 {env.companyName.toUpperCase()}</span></footer>
     </div>
   );
 }

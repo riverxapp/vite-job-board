@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0 --strictPort",
     "typecheck": "tsc --noEmit",
     "db:migrate:careers": "node scripts/migrate-careers.mjs",
-    "owner:password-hash": "node scripts/create-owner-password-hash.mjs",
+    "db:seed:example-jobs": "node scripts/seed-example-jobs.mjs",
     "verify:dev-runtime": "node scripts/verify-dev-runtime.js"
   },
   "dependencies": {

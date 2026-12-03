@@ -3,7 +3,7 @@ import { loadEnv, type Plugin } from "vite";
 import { handleCareersApi } from "../server/careers-api";
 
 const PATH_PREFIX = "/__company-admin/";
-const SERVER_ENV = ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "OWNER_EMAIL", "OWNER_PASSWORD_HASH", "SESSION_SECRET"];
+const SERVER_ENV = ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "OWNER_EMAIL", "PASSWORD"];
 
 function loadServerEnv(mode: string) {
   const values = loadEnv(mode, process.cwd(), "");
@@ -31,7 +31,7 @@ async function adapt(req: IncomingMessage, res: ServerResponse) {
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Request failed.";
-    const status = message.includes("not configured") || message.includes("SESSION_SECRET") ? 503 : 500;
+    const status = message.includes("not configured") ? 503 : 500;
     res.statusCode = status;
     res.setHeader("content-type", "application/json; charset=utf-8");
     res.setHeader("cache-control", "no-store");
