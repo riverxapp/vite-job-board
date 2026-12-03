@@ -2,18 +2,16 @@
 
 How to add and use a database in a RiverX Vite app.
 
-RiverX gives each project an optional **Turso (libSQL / SQLite)** database. The app never talks to Turso directly. It sends queries to a Data API that holds the real Turso credentials server-side: `/__local-db/v1`, served by the dev server (`scripts/local-db-proxy.ts`) in `pnpm dev`, including the RiverX preview, and the **RiverX Data API** in the published app. Both use the same request/response contract. You write queries with **Drizzle ORM** (`drizzle-orm/sqlite-proxy`).
+This careers template uses **Turso (libSQL / SQLite)** through a server-side API. The browser calls `/__company-admin/*`; `server/careers-api.ts` authenticates the owner and uses `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` directly. The Turso auth token is never sent to the browser. The general RiverX browser Data API is documented below for other, non-sensitive use cases only; do not use it for the careers tables.
 
 ```
-preview:    browser app ──POST /__local-db/v1/query──▶ scripts/local-db-proxy.ts ──▶ Turso
-                           x-riverx-key: {VITE_RIVERX_DB_KEY}  (random per-process key)
-published:  browser app ──POST {VITE_RIVERX_DB_URL}/query──▶ RiverX Data API ──▶ Turso
-                           x-riverx-key: {VITE_RIVERX_DB_KEY}  (publishable key)
+local:      browser ──`/__company-admin/*`──▶ Vite middleware ──▶ owner/session checks ──▶ Turso
+published:  browser ──`/__company-admin/*`──▶ serverless functions ──▶ owner/session checks ──▶ Turso
 ```
 
 > [!WARNING]
-> **Anyone who visits your published app can read and write this database.** The publishable key ships in the published JS bundle, and there is no row-level security or end-user auth. The Data API blocks destructive statements, but it does not stop `SELECT * FROM <table>`. In the RiverX preview, anyone with the preview link can do the same through the dev proxy: this app has no login. The preview and the published app share the database.
-> **Never store passwords, secrets, tokens, or personal data (PII) in it.**
+> **Anyone who visits your published app can read and write this database.** The publishable key ships in the published JS bundle, and there is no row-level security or end-user auth. The Data API blocks destructive statements, but it does not stop `SELECT * FROM <table>`. In the RiverX preview, anyone with the preview link can do the same through the dev proxy: the public browser data endpoint does not require an end-user login. The preview and the published app share the database.
+> **Never store passwords, secrets, tokens, or personal data (PII) in the public browser database.** The careers dashboard uses a separate server API with owner authentication and server-only `TURSO_*` credentials. Candidate records are accessed only after the owner session is checked.
 
 ---
 
@@ -191,6 +189,12 @@ Rules:
 - **Schema changes happen only through `drizzle-kit`.** `CREATE`/`ALTER`/`DROP` from app code is always rejected by the Data API, and the Data tab blocks DDL too.
 - **Preview and the published app share the same database.** A push changes production data too.
 - `drizzle-kit push` **will drop columns and tables** if you remove them from the schema. Before any destructive change (dropping or renaming a column or table, changing a type), stop and confirm with the user.
+
+The company careers feature uses an explicit additive SQL migration for only its
+dedicated `careers_jobs` and `careers_applications` tables. Run
+`pnpm db:migrate:careers` after setting server-only `TURSO_*` credentials. It
+creates no sample records and never drops or changes existing tables. Use this
+path only for the careers tables; use Drizzle for other app schema work.
 - Do not seed or bulk-insert data unless the user asks for it.
 
 ## 6. Querying
@@ -300,7 +304,7 @@ Errors come back as `{ error, code }` and surface as thrown errors from `apiRequ
 - `db` comes from `src/db/client.ts`. Tables live in `src/db/schema.ts`.
 - Apply schema changes with `pnpm exec drizzle-kit push`. There is no DDL at runtime.
 - Use `db.batch([...])`, **never** `db.transaction()`.
-- No secrets, passwords, or PII in the database: the published app makes it publicly readable and writable, and in the preview anyone with the link can use it.
+- Never put secret values or passwords in database tables. Candidate PII belongs only in the careers application table and must only be accessed through the authenticated server API, not the public browser Data API.
 - Don't set `VITE_RIVERX_DB_*` in `.env*` files (it turns the dev proxy off). Don't read `TURSO_*` from `src/`. Don't import `@libsql/client` in `src/`.
 - Ask before destructive schema changes or seeding data.
 - `scripts/db-init.js` is the separate Postgres (`DATABASE_URL`) migration helper. It is **not** used for the Turso database.

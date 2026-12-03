@@ -1,0 +1,8 @@
+# Local environment files may contain database or owner credentials.
+.env
+.env.*
+*.env
+*.env.*
+
+# Keep the safe example file available to the template.
+!.env.example

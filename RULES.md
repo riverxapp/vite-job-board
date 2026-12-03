@@ -1,13 +1,15 @@
 # RULES.md
 
-Change boundaries and placement rules for the RiverX base Vite template.
+Change boundaries and placement rules for this single-company careers template.
 
 ## Core Product Shape
 
-- Frontend-only Vite + React base app.
-- Single main marketing route (`/`) and 404 fallback.
+- Vite + React careers site with a private company dashboard.
+- Public careers routes and authenticated `/company/*` owner routes.
+- Turso-backed job and application data through server-side handlers.
 - shadcn-style primitives over Tailwind tokens/CSS variables.
-- No auth or backend SDK wired by default.
+- No public employer accounts, signup or job-submission flow.
+- One owner account is configured through server-only environment variables.
 
 ## Routing Rules
 
@@ -31,9 +33,13 @@ Change boundaries and placement rules for the RiverX base Vite template.
 ## Data and Env Rules
 
 1. Read env variables only from `src/lib/env.ts`.
-2. Route all HTTP calls through `src/lib/api.ts`.
-3. Keep backend-specific logic isolated in `src/lib`.
-4. Add auth headers only where marked in `api.ts` when auth is introduced.
+2. Route browser HTTP calls through `src/lib/api.ts` and `src/lib/careers.ts`.
+3. Keep Turso credentials and authentication logic in `server/careers-api.ts`;
+   never expose them through `VITE_*` variables.
+4. The owner dashboard uses an HttpOnly signed session cookie. Do not add public
+   signup or accept job posts from outside the company.
+5. Public APIs may return published job fields only. Candidate applications
+   and drafts stay behind owner authentication.
 
 ## Styling Rules
 
@@ -55,6 +61,10 @@ Change boundaries and placement rules for the RiverX base Vite template.
 
 ## Non-Negotiables
 
-- Do not add backend services in this template.
-- Do not add authentication in the base template.
-- Do not migrate away from Vite + React in base setup.
+- Keep Dockerfile and its runtime system unchanged unless the owner explicitly
+  approves a proposed change.
+- Keep Turso as the database. Never send its auth token to the browser.
+- Do not create public company accounts or job submission endpoints.
+- Keep Vite + React and the `/__company-admin/*` local API paths. `/api` is
+  reserved in the RiverX workspace preview; production rewrites map these paths
+  to server functions.

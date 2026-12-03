@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/__company-admin/session", "destination": "/api/session" },
+    { "source": "/__company-admin/jobs", "destination": "/api/jobs" },
+    { "source": "/__company-admin/applications", "destination": "/api/applications" }
+  ]
+}

@@ -1,125 +1,78 @@
-# RiverX Base Vite Template
+# Company Careers Site
 
-Production-ready base template for RiverX-generated apps using Vite + React + TypeScript + Tailwind + shadcn/ui (default style).
+A single-company job board template built with Vite, React, TypeScript and
+Turso. Candidates can browse published roles and apply. The company owner signs
+in to manage jobs and review applications; there is no public employer signup or
+job posting.
 
-## Commands
-
-Install dependencies:
+## Run locally
 
 ```bash
 pnpm install
-```
-
-Start development server:
-
-```bash
 pnpm dev
 ```
 
-Build for production:
+The Vite server runs on port `5173`. The Dockerfile and its runtime setup remain
+unchanged.
+
+## Configure the company and owner
+
+Copy `.env.example` to `.env.local`. Add the Turso URL and auth token, then set
+the company name. These credentials are server-only and must never use a `VITE_`
+prefix.
+
+Create a password hash in the terminal:
 
 ```bash
-pnpm run build
+pnpm owner:password-hash
 ```
 
-Preview production build:
+The script prompts twice and prints an `OWNER_PASSWORD_HASH` value. Put that,
+the owner email, and a random session secret of at least 32 characters in
+`.env.local`. For example, generate the secret with `openssl rand -base64 48`.
+Do not commit `.env.local`.
+
+Create the careers tables after adding the Turso credentials:
 
 ```bash
-pnpm preview
+pnpm db:migrate:careers
 ```
 
-Type check:
+This creates only the job and application tables and indexes; it inserts no
+sample roles or candidate records. Sign in at `/company/login`, add a job, and
+publish it to make it appear on the public careers site.
+
+## Production
+
+Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `OWNER_EMAIL`,
+`OWNER_PASSWORD_HASH`, and `SESSION_SECRET` as server-side deployment
+environment variables. Set `VITE_COMPANY_NAME` as a public build variable. The
+root `api/` functions and `vercel.json` rewrites provide the production handlers
+for the `/__company-admin/*` requests. The same paths are handled by Vite during
+local development and preview.
+
+The private dashboard uses signed, HttpOnly, SameSite cookies. Job mutations
+and candidate records are handled server-side; the Turso auth token is never
+sent to the browser. Candidate applications contain personal information, so
+connect the privacy/contact links to the company's actual privacy notice and
+retention process before publishing.
+
+## Project structure
+
+```text
+api/                    Production serverless function entry points
+server/careers-api.ts   Owner auth, job and application API
+src/pages/              Public careers pages and owner dashboard
+src/lib/careers.ts      Typed browser API client
+migrations/             Idempotent careers-table migration
+scripts/                Local Vite API and owner setup helpers
+DATABASE.md             Turso setup and security notes
+DESIGN.md               Shared design system
+```
+
+## Checks
 
 ```bash
 pnpm typecheck
+pnpm run build
 ```
-
-Validate dev runtime defaults:
-
-```bash
-pnpm verify:dev-runtime
-```
-
-Dev runtime defaults:
-
-- Host: `0.0.0.0`
-- Port: `5173`
-- Strict port mode: enabled (fails fast if port is occupied)
-- Override examples: `PORT=3001 pnpm dev` or `pnpm dev -- --port 3001`
-
-## Environment Variables
-
-Copy `.env.example` to `.env` (or `.env.local`) and adjust as needed.
-
-- `VITE_APP_NAME`: App display name in header and UI. Default: `RiverX App`
-- `VITE_API_BASE_URL`: Base URL for API wrapper in `src/lib/api.ts`. Default: empty (same origin). Do not use `/api`; the RiverX workspace preview reserves it.
-
-## Project Structure
-
-```text
-src/
-  app/
-    App.tsx
-    routes.tsx
-  pages/
-    home.tsx
-    NotFoundPage.tsx
-  components/
-    layout/
-      AppLayout.tsx
-      Header.tsx
-      Footer.tsx
-      Navbar.tsx
-    ui/
-      Button.tsx
-      Card.tsx
-      Input.tsx
-  lib/
-    api.ts
-    env.ts
-    utils.ts
-  styles/
-    globals.css
-  main.tsx
-scripts/
-  dev-supervisor.js
-  git-poll.js
-  error-reporter.ts
-  db-init.js
-components.json
-DESIGN.md
-```
-
-## Homepage Structure
-
-`src/pages/home.tsx` currently includes a full landing flow:
-
-1. Full-width hero band (CTA-focused)
-2. Trust/logo strip
-3. Outcome cards
-4. Product story demo section with image
-5. Demo content blocks with images
-6. Feature narrative rows
-7. Use-case cards with images
-8. Testimonials + lead capture panel
-9. Final conversion CTA section
-
-## RiverX Agent Notes
-
-- Keep routing updates in `src/app/routes.tsx`.
-- Keep page-level composition in `src/pages`.
-- Use shadcn-style primitives in `src/components/ui`.
-- Keep backend integration logic in `src/lib/api.ts` and env access in `src/lib/env.ts`.
-- Generate/update `project.md` in RiverX first run and after major architecture changes.
-- Keep files small and deterministic for safe AI editing.
-
-## Backend Integration Direction
-
-This template has no backend dependency by default. You can connect:
-
-- PocketBase
-- Supabase
-- PostgreSQL-backed REST APIs
-- Custom HTTP APIs
-
-by extending `src/lib/api.ts` without changing overall page/component structure.

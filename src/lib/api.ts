@@ -24,9 +24,10 @@ export async function apiRequest<TResponse, TBody = unknown>(
 
   const response = await fetch(buildUrl(path), {
     method,
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
-      // Add auth headers here when authentication is introduced.
+      // Owner auth uses a same-origin HttpOnly cookie, never a browser token.
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -35,7 +36,12 @@ export async function apiRequest<TResponse, TBody = unknown>(
 
   if (!response.ok) {
     const message = await response.text();
-    throw new Error(message || `Request failed with status ${response.status}`);
+    let apiMessage: string | undefined;
+    try {
+      const parsed = JSON.parse(message) as { error?: string };
+      apiMessage = parsed.error;
+    } catch { /* Keep non-JSON response text below. */ }
+    throw new Error(apiMessage || message || `Request failed with status ${response.status}`);
   }
 
   if (response.status === 204) {

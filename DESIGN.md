@@ -24,9 +24,11 @@ and typography separates human content from system labels.
 
 | What | File |
 |---|---|
-| Page composition and listing interactions | `src/pages/home.tsx` |
-| Job detail page | `src/pages/JobDetailPage.tsx` |
-| Shared sample listing data and slugs | `src/data/jobs.ts` |
+| Public job board and listing interactions | `src/pages/home.tsx` |
+| Job detail page and candidate application form | `src/pages/JobDetailPage.tsx` |
+| Owner login and dashboard | `src/pages/CompanyLoginPage.tsx`, `src/pages/CompanyDashboardPage.tsx` |
+| Browser API types and requests | `src/lib/careers.ts` |
+| Server authentication and Turso queries | `server/careers-api.ts` |
 | Palette, type, geometry, responsive layout | `src/styles/globals.css` |
 | Routes | `src/app/routes.tsx` |
 | Document title and metadata | `index.html` |
@@ -106,7 +108,7 @@ on mobile. A missing slug uses the shared not-found page.
 **Company identity** — company marks may use brand colors in a small bounded
 area; they must not alter the shared page palette or hierarchy.
 
-**Employer conversion** — one dark, high-contrast section near the end of the
+**Company story** — one dark, high-contrast section near the end of the
 discovery flow that introduces the company and points candidates to open roles.
 
 **Footer** — compact links for about, privacy and contact; do not repeat the
@@ -135,14 +137,12 @@ primary navigation in full.
 
 ## Universal template guidance
 
-Keep sample company names, counts, salaries and roles clearly replaceable in a
-single data source. A real implementation should connect listings, filters,
-saved roles, alerts and posting flows to its chosen backend; this starter keeps
-the experience front-end only. Avoid niche industry imagery, geography-specific
-assumptions or copy that limits the board to one profession.
+Keep the company name configurable and jobs in the Turso database. Public
+listings and detail pages use the same records that the owner manages. Avoid
+niche industry imagery, geography-specific assumptions or copy that limits the
+board to one profession.
 
 The company that owns this site is the only job publisher. Public pages must not
-offer job-posting or employer-submission actions. In a connected implementation,
-job creation and publishing belong behind the owner's authenticated admin
-workflow; enforce this on the server as well as in the interface. Candidates
-can browse and apply to the owner's roles.
+offer job-posting or employer-submission actions. Job creation, publishing and
+candidate records stay behind the owner's authenticated dashboard and server
+handlers. Candidates can browse published roles and apply to those roles.
