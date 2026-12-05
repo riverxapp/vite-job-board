@@ -16,6 +16,9 @@ site. It is intended to be copied and adapted in other templates.
   hierarchy stay consistent while the palette, fonts, and button treatment
   change together.
 - The selected theme and panel open/closed state persist in `localStorage`.
+- The panel starts collapsed. Each stored preference is namespaced by the
+  configured company name so two template previews in the same browser do not
+  overwrite one another.
 - Theme options use button semantics, visible focus styles, and
   `aria-pressed`/`aria-expanded` states for keyboard and screen reader support.
 
@@ -44,6 +47,20 @@ custom properties such as `--accent`, `--accent-soft`, `--tint`, `--font-body`,
 `--font-display`, and button style tokens. Add new theme values by extending the
 preset list in the UI and adding matching root selectors in the stylesheet.
 
+## Vercel deployment
+
+The theme is client-side and works with Vercel's static Vite deployment. Indigo
+is the default. Set `VITE_DEFAULT_THEME` to `forest`, `clay`, or `ocean` in the
+customer's Vercel project only when they want another starting style. It is a
+public build-time setting; changing it requires a new deployment. Returning
+visitors can select a different preview, which is stored only in that browser.
+No theme preference or credential is written to Turso.
+
+The repository's `vercel.json` pins the Vite build command and `dist` output,
+rewrites the server API paths before the final SPA fallback, and sends deep
+client routes such as `/jobs/:slug` and `/company/dashboard` to `index.html`.
+Keep API rewrites ahead of the catch-all fallback when adding routes.
+
 ## Replicate in another template
 
 1. Identify the template's global CSS entry point and establish a base palette,
@@ -57,8 +74,10 @@ preset list in the UI and adding matching root selectors in the stylesheet.
    expanded/pressed states.
 5. Apply the selected preset through a root `data-theme` attribute. Persist the
    choice and panel state in browser storage, validate stored preset IDs, and
-   fall back to the base theme if a stored ID is no longer supported.
-6. Check desktop and narrow layouts, contrast, focus visibility, reduced motion,
+   fall back to the configured default if a stored ID is no longer supported.
+6. For Vercel, configure the build-time default per project, confirm `dist` is
+   the output directory, and place SPA rewrites after API rewrites.
+7. Check desktop and narrow layouts, contrast, focus visibility, reduced motion,
    and all major page types so theme changes do not break forms or navigation.
 
 Keep theme previews as presentation choices. They should not alter content,

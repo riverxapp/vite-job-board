@@ -1,7 +1,12 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "pnpm run build",
+  "outputDirectory": "dist",
   "rewrites": [
     { "source": "/__company-admin/session", "destination": "/api/session" },
     { "source": "/__company-admin/jobs", "destination": "/api/jobs" },
-    { "source": "/__company-admin/applications", "destination": "/api/applications" }
+    { "source": "/__company-admin/applications", "destination": "/api/applications" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

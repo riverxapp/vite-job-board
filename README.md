@@ -54,10 +54,21 @@ off the public careers site until you edit and publish them in `/company/login`.
 ## Production
 
 Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `OWNER_EMAIL`, and `PASSWORD` as server-side deployment
-environment variables. Set `VITE_COMPANY_NAME` as a public build variable. The
-root `api/` functions and `vercel.json` rewrites provide the production handlers
-for the `/__company-admin/*` requests. The same paths are handled by Vite during
-local development and preview.
+environment variables in each customer's Vercel project. Set `VITE_COMPANY_NAME`
+and `VITE_DEFAULT_THEME` as public build variables. Indigo is the default theme;
+set `VITE_DEFAULT_THEME` to `forest`, `clay`, or `ocean` only when a customer
+wants a different starting style. Changing it requires a new deployment.
+The floating preview switcher changes only that visitor's browser and persists
+their selection locally. The root `api/` functions and `vercel.json` rewrites
+provide the production handlers for the `/__company-admin/*` requests and send
+client-side routes back to the Vite app. The same API paths are handled by Vite
+during local development and preview.
+
+Connect this repository to Vercel with the Vite framework preset. The checked-in
+`vercel.json` sets the build command and `dist` output directory. Configure a
+separate set of Turso and owner credentials in each customer's Vercel project;
+never put server credentials in a `VITE_` variable. Run `pnpm db:migrate:careers`
+against that customer's Turso database before publishing.
 
 The private dashboard uses opaque, HttpOnly, SameSite cookies; only session
 token hashes are stored in Turso. Job mutations

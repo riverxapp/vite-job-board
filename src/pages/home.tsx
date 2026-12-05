@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowRight, Bookmark, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, ChevronRight, MapPin, Menu, Palette, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowRight, Bookmark, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, MapPin, Menu, Palette, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { careersApi, type CareerJob } from "../lib/careers";
 import { env } from "../lib/env";
+import { applyTheme, getThemePreference, setThemePreference, THEME_IDS, themePanelPreferenceKey, type ThemeId } from "../lib/theme";
 
 type BoardJob = CareerJob & { company: string; mark: string; color: string; type: string; category: string; posted: string; featured: boolean; remote: boolean };
+
+function readPreference(key: string) {
+  try { return typeof window === "undefined" ? null : window.localStorage.getItem(key); } catch { return null; }
+}
+
+function writePreference(key: string, value: string) {
+  try { if (typeof window !== "undefined") window.localStorage.setItem(key, value); } catch { /* Theme preview still works for this visit. */ }
+}
 
 function relativePosted(value: string) {
   const elapsed = Math.max(0, Date.now() - new Date(value).getTime());
@@ -14,6 +23,7 @@ function relativePosted(value: string) {
 }
 
 export function HomePage() {
+  const panelStorageKey = themePanelPreferenceKey(env.companyName);
   const [jobs, setJobs] = useState<CareerJob[]>([]);
   const [loadError, setLoadError] = useState("");
   const [query, setQuery] = useState("");
@@ -23,17 +33,13 @@ export function HomePage() {
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [adminLoggedIn, setAdminLoggedIn] = useState(false);
-  const [theme, setTheme] = useState(() => {
-    const savedTheme = localStorage.getItem("careers-theme");
-    return ["indigo", "forest", "clay", "ocean"].includes(savedTheme || "") ? savedTheme! : "indigo";
-  });
-  const [themePanelOpen, setThemePanelOpen] = useState(() => localStorage.getItem("careers-theme-panel") === "open");
+  const [theme, setTheme] = useState<ThemeId>(() => getThemePreference(env.companyName, env.defaultTheme));
+  const [themePanelOpen, setThemePanelOpen] = useState(() => readPreference(panelStorageKey) === "open");
 
   useEffect(() => {
-    const allowedThemes = ["indigo", "forest", "clay", "ocean"];
-    const selectedTheme = allowedThemes.includes(theme) ? theme : "indigo";
-    document.documentElement.dataset.theme = selectedTheme;
-    localStorage.setItem("careers-theme", selectedTheme);
+    const selectedTheme = THEME_IDS.includes(theme) ? theme : env.defaultTheme;
+    applyTheme(selectedTheme);
+    setThemePreference(env.companyName, selectedTheme);
   }, [theme]);
 
   useEffect(() => { careersApi.publicJobs().then(({ jobs: items }) => { setJobs(items); setLoadError(""); }).catch((cause) => setLoadError(cause instanceof Error ? cause.message : "Open roles could not be loaded.")); }, []);
@@ -103,18 +109,18 @@ export function HomePage() {
       </main>
       <footer className="footer" id="resources"><a href="#top" className="wordmark"><span className="wordmark-icon"><BriefcaseBusiness size={15} /></span> {env.companyName.toLowerCase()}<span className="wordmark-period">.</span></a><span>Good work starts somewhere.</span><div><a href="#about">About</a><a href="#privacy">Privacy</a><a href="#contact">Get in touch</a>{adminLoggedIn ? <Link to="/company/dashboard" className="admin-footer-link"><span className="admin-session-dot" /> Admin dashboard</Link> : <Link to="/company/login">Team sign in</Link>}</div><span className="copyright">© 2026 {env.companyName.toUpperCase()}</span></footer>
       <aside className={`theme-dock ${themePanelOpen ? "theme-dock-open" : "theme-dock-closed"}`} aria-label="Theme preview">
-        <button className="theme-dock-toggle" aria-expanded={themePanelOpen} aria-controls="theme-dock-panel" aria-label={themePanelOpen ? "Collapse theme preview" : "Expand theme preview"} onClick={() => { const next = !themePanelOpen; setThemePanelOpen(next); localStorage.setItem("careers-theme-panel", next ? "open" : "closed"); }}>
+        <button className="theme-dock-toggle" aria-expanded={themePanelOpen} aria-controls="theme-dock-panel" aria-label={themePanelOpen ? "Collapse theme preview" : "Expand theme preview"} onClick={() => { const next = !themePanelOpen; setThemePanelOpen(next); writePreference(panelStorageKey, next ? "open" : "closed"); }}>
           {themePanelOpen ? <ChevronLeft size={15} /> : <Palette size={17} />}
         </button>
         {themePanelOpen && <div className="theme-dock-panel" id="theme-dock-panel">
           <div className="theme-dock-heading"><Palette size={15} /><div><strong>Theme preview</strong><span>Choose a visual style</span></div></div>
           <div className="theme-options" role="group" aria-label="Theme options">
-            {[
+            {([
               { id: "indigo", name: "Indigo", style: "Classic" },
               { id: "forest", name: "Forest", style: "Soft" },
               { id: "clay", name: "Clay", style: "Editorial" },
               { id: "ocean", name: "Ocean", style: "Modern" },
-            ].map((option) => <button key={option.id} className={`theme-option ${theme === option.id ? "theme-option-active" : ""}`} aria-pressed={theme === option.id} onClick={() => setTheme(option.id)}><span className={`theme-swatch theme-swatch-${option.id}`} /><span className="theme-option-copy"><strong>{option.name}</strong><small>{option.style}</small></span>{theme === option.id && <Check size={15} />}</button>)}
+            ] as const).map((option) => <button key={option.id} className={`theme-option ${theme === option.id ? "theme-option-active" : ""}`} aria-pressed={theme === option.id} onClick={() => setTheme(option.id)}><span className={`theme-swatch theme-swatch-${option.id}`} /><span className="theme-option-copy"><strong>{option.name}</strong><small>{option.style}</small></span>{theme === option.id && <Check size={15} />}</button>)}
           </div>
           <p className="theme-dock-note">Preview colors, fonts, and buttons together.</p>
         </div>}
