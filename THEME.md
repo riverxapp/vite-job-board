@@ -9,6 +9,8 @@ site. It is intended to be copied and adapted in other templates.
 - The panel can expand to show theme choices or collapse to a small palette
   button. On narrow screens it stays near the lower left so it does not compete
   with the page header.
+- It starts collapsed for new visitors; an explicit expanded state is remembered
+  if a visitor opens it.
 - Each option is a named preset with a color swatch and a short style label.
 - Choosing an option updates the page immediately. The layout and information
   hierarchy stay consistent while the palette, fonts, and button treatment

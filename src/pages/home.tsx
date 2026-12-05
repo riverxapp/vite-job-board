@@ -27,7 +27,7 @@ export function HomePage() {
     const savedTheme = localStorage.getItem("careers-theme");
     return ["indigo", "forest", "clay", "ocean"].includes(savedTheme || "") ? savedTheme! : "indigo";
   });
-  const [themePanelOpen, setThemePanelOpen] = useState(() => localStorage.getItem("careers-theme-panel") !== "closed");
+  const [themePanelOpen, setThemePanelOpen] = useState(() => localStorage.getItem("careers-theme-panel") === "open");
 
   useEffect(() => {
     const allowedThemes = ["indigo", "forest", "clay", "ocean"];
