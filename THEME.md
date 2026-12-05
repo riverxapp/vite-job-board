@@ -61,6 +61,23 @@ rewrites the server API paths before the final SPA fallback, and sends deep
 client routes such as `/jobs/:slug` and `/company/dashboard` to `index.html`.
 Keep API rewrites ahead of the catch-all fallback when adding routes.
 
+### Node.js ESM function imports
+
+Vercel runs the `api/` handlers as Node.js ESM. Keep explicit `.js` extensions
+on relative imports from an API entry point, even when the source module is
+TypeScript. For example, use
+`import { handleCareersApi } from "../server/careers-api.js"` in `api/jobs.ts`.
+TypeScript's `Bundler` module resolution maps that `.js` specifier to the
+`careers-api.ts` source during local checks, while Node ESM can resolve the
+emitted `.js` module in the Vercel function bundle. An extensionless relative
+import can pass local Vite builds yet fail at invocation with
+`ERR_MODULE_NOT_FOUND` / `FUNCTION_INVOCATION_FAILED`.
+
+When adapting this pattern to another template, use explicit runtime extensions
+for every relative import crossing into a serverless function's dependency
+graph, then run typecheck/build and inspect the deployed function logs after
+deployment.
+
 ## Replicate in another template
 
 1. Identify the template's global CSS entry point and establish a base palette,
