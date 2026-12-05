@@ -1,3 +1,3 @@
-import { handleCareersApi } from "../server/careers-api";
+import { handleCareersApi } from "../server/careers-api.js";
 
 export default { fetch: handleCareersApi };
